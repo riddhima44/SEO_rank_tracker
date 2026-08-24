@@ -1,17 +1,24 @@
-import { chromium } from "playwright-core";
+import { chromium } from "playwright";
 import Browserbase from "@browserbasehq/sdk";
 
-const bb = new Browserbase({
-    apiKey: process.env.BROWSERBASE_API_KEY,
-});
+const hasBrowserbase = process.env.BROWSERBASE_API_KEY && 
+                       process.env.BROWSERBASE_API_KEY !== "YOUR_BROWSERBASE_API_KEY_HERE" && 
+                       process.env.BROWSERBASE_API_KEY.trim() !== "";
+
+const bb = hasBrowserbase ? new Browserbase({ apiKey: process.env.BROWSERBASE_API_KEY }) : null;
 
 export async function scrapeUrl(url) {
     let browser;
     try {
-        const session = await bb.sessions.create({ browserSettings: { blockAds: true } });
-        browser = await chromium.connectOverCDP(session.connectUrl);
-        const defaultContext = browser.contexts()[0];
-        const page = defaultContext.pages()[0];
+        let page;
+        if (hasBrowserbase) {
+            const session = await bb.sessions.create({ browserSettings: { blockAds: true } });
+            browser = await chromium.connectOverCDP(session.connectUrl);
+            page = browser.contexts()[0].pages()[0];
+        } else {
+            browser = await chromium.launch({ headless: true });
+            page = await browser.newPage();
+        }
         page.setDefaultNavigationTimeout(30000);
 
         const startTime = Date.now();
